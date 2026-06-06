@@ -1,6 +1,8 @@
 #pragma once
 #include <string>
 #include <vector>
+#include <algorithm>
+#include <iostream>
 
 namespace LangBlobby
 {
@@ -27,12 +29,33 @@ namespace LangBlobby
 
         std::string Current()
         {
+            if (iteration >= data.size()) return "";
             return data[iteration];
         }
 
         void push_back(std::string pb)
         {
             data.push_back(pb);
+        }
+
+        void PrintNear(int amount)
+        {
+            int start = std::max(0, iteration - amount);
+
+            int end = std::min(static_cast<int>(data.size()) - 1, iteration + amount);
+
+            for (int i = start; i <= end; i++)
+            {
+                if (i == iteration)
+                {
+                    std::cout << "[" << data[i] << "] ";
+                }
+                else
+                {
+                    std::cout << data[i] << " ";
+                }
+            }
+            std::cout << std::endl;
         }
     };
 

@@ -1,7 +1,12 @@
 #pragma once
 #include <variant>
 #include <string>
-#include "assemblinizer_jit.h"
+#include <cstdint>
+#include "assemblinizer.hpp"
+
+#ifndef uint
+//typedef uint32_t uint;
+#endif
 
 namespace LangBlobby
 {

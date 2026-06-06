@@ -148,7 +148,7 @@ uint LangBlobby::BlobbyAssemblyInstruction::GetInstructionCount(BlobbyLang* bl)
 {
     switch (type)
     {
-        case BlobbyAssemblyInstructionType::MOVRI: return uint(Assembly::IsWideMOVRI(std::get<uint32_t>(args[1])) ? 2 : 1);
+        case BlobbyAssemblyInstructionType::MOVRI: return uint(Assembly::GetMOVRImmCount(std::get<uint32_t>(args[1])));
         case BlobbyAssemblyInstructionType::MOVRR: return uint(1);
         case BlobbyAssemblyInstructionType::BXLR: return uint(1);
         case BlobbyAssemblyInstructionType::ADDRR: return uint(1);
@@ -165,7 +165,7 @@ uint LangBlobby::BlobbyAssemblyInstruction::GetInstructionCount(BlobbyLang* bl)
         case BlobbyAssemblyInstructionType::MSR_CPSR_f: return uint(1);
         case BlobbyAssemblyInstructionType::JUMP_POINT: return uint(0);
         case BlobbyAssemblyInstructionType::GOTO: return uint(3);
-        case BlobbyAssemblyInstructionType::CALL_FUNC: return uint(5);
+        case BlobbyAssemblyInstructionType::CALL_FUNC: return uint(3+Assembly::GetMOVRImmCount(std::get<uint32_t>(args[0])));
     }
     return uint(0);
 }

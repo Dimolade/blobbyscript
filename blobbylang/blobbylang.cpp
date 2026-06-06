@@ -7,7 +7,7 @@ void LangBlobby::BlobbyLang::GenerateAssembly()
     blob->assembly = a;
     for (BlobbyBlob& b : blobs)
     {
-        if (b.name == "Program")
+        if (b.name == entryClass)
         {
             BlobbyAssembly bac;
             b.Spawn(&bac, this);
@@ -17,7 +17,7 @@ void LangBlobby::BlobbyLang::GenerateAssembly()
             b.creation.GenerateAssembly(this);
             for (BlobbyVariable& var : b.variables)
             {
-                if (var.name == "main" && var.isfunction)
+                if (var.name == entryFunction && var.isfunction)
                 {
                     var.function.assembly = blob->assembly;
                     var.function.GenerateAssembly(this);
@@ -78,4 +78,18 @@ std::string LangBlobby::BlobbyLang::GetDefinedFor(std::string ToCheck)
 Assembly &LangBlobby::BlobbyLang::GetAssembly()
 {
     return *blob->assembly;
+}
+
+void LangBlobby::BlobbyLang::Bind(std::string n, uint32_t address)
+{
+    bindings.push_back(BlobbyBinding(n, address));
+}
+
+LangBlobby::BlobbyBinding *LangBlobby::BlobbyLang::GetBinding(std::string name)
+{
+    for (BlobbyBinding& bv : bindings)
+    {
+        if (bv.name == name) return &bv;
+    }
+    return nullptr;
 }

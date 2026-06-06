@@ -6,7 +6,11 @@ using namespace LangBlobby;
 void ClosingBrackets(BlobbyLang* bl)
 {
     if (bl->blob == nullptr) return;
-    if (bl->blob->parent == nullptr) return;
+    if (bl->blob->parent == nullptr)
+    {
+        bl->currentBlob->implementingX = false;
+        return;
+    }
     BlobbyAssembly* topasm = bl->blob->parent;
     uint count = topasm->depth->GetInstructionCount(bl);
     int steps = (count*4)-4;

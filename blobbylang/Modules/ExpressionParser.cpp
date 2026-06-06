@@ -1,13 +1,15 @@
 #include "ExpressionParser.hpp"
 #include "../blobbylang.hpp"
 #include "../BlobbySTD/BlobbySTD.hpp"
+#include "FunctionCallModule.hpp"
 #include <iostream>
 #include <cstdint>
 using namespace LangBlobby;
 
-void LangBlobby::ExpressionParser::Apply(BlobbyLang *bl, const std::string &now, DataCont* s)
+void LangBlobby::ExpressionParser::Apply(BlobbyLang* bl, const std::string& now, BlobbyAssembly* target, DataCont* s)
 {
     DataCont* cont = s;
+    if (target == nullptr) target = bl->blob;
     if (s == nullptr)
         cont = &bl->tokenizer.tokens;
     std::string current = now;
@@ -18,6 +20,8 @@ void LangBlobby::ExpressionParser::Apply(BlobbyLang *bl, const std::string &now,
     while (!IsEnds(current[0]))
     {
         exitEarly = false;
+        BlobbyVariable* pv = bl->currentBlob->Get(current);
+        BlobbyBinding* bb = bl->GetBinding(current);
         if (isdigit(current[0]))
         {
             values.push_back(new IntValueReturner(stoi(current)));
@@ -56,6 +60,26 @@ void LangBlobby::ExpressionParser::Apply(BlobbyLang *bl, const std::string &now,
             operators.push_back(new CompareExecutor(ASM_EQMODE::GREATER));
             finalCMP = ASM_EQMODE::GREATER;
         }
+        else if (pv != nullptr && pv->isfunction == true && next == "(")
+        {
+            BlobbyAssembly* ba = new BlobbyAssembly();
+            if (FunctionCallModule::TryApply(bl, current, ba, pv))
+                values.push_back(new FunctionCallExecutor(pv, ba));
+            else
+            {
+                values.push_back(new IntValueReturner(0));
+            }
+        }
+        else if (bb != nullptr && next == "(")
+        {
+            BlobbyAssembly* ba = new BlobbyAssembly();
+            if (FunctionCallModule::TryApply(bl, current, ba, pv, bb))
+                values.push_back(new FunctionCallExecutor(pv, ba, bb));
+            else
+            {
+                values.push_back(new IntValueReturner(0));
+            }
+        }
         else
         {
             BlobbySymbol* bs = bl->currentBlob->GetSymbol(current);
@@ -69,6 +93,11 @@ void LangBlobby::ExpressionParser::Apply(BlobbyLang *bl, const std::string &now,
                 case '+': operators.push_back(new AdditionExecutor()); break;
                 case '-': operators.push_back(new SubtractionExecutor()); break;
                 case '*': operators.push_back(new MultiplyExecutor()); break;
+                default:
+                {
+                    values.push_back(new StringReturner(current));
+                }
+                break;
             }
         }
         current = cont->Advance();
@@ -79,19 +108,19 @@ void LangBlobby::ExpressionParser::Apply(BlobbyLang *bl, const std::string &now,
     if (!exitEarly)
         cont->iteration--;
     
-    Parse(bl);
+    Parse(bl, target);
 }
 
-void LangBlobby::ExpressionParser::Parse(BlobbyLang *bl)
+void LangBlobby::ExpressionParser::Parse(BlobbyLang *bl, BlobbyAssembly* target)
 {
-    if (operators.size() == 0)
+    if (operators.size() == 0 && values.size() >= 1)
     {
-        values[0]->LoadValue(exit, bl);
+        values[0]->LoadValue(exit, bl, target);
     }
     for (int i = 0; i < operators.size(); i++)
     {
-        values[i]->LoadValue(left, bl);
-        values[i+1]->LoadValue(right, bl);
+        values[i]->LoadValue(left, bl, target);
+        values[i+1]->LoadValue(right, bl, target);
         operators[i]->Apply(left, right, exit, bl);
     }
 }
@@ -113,14 +142,14 @@ void LangBlobby::AdditionExecutor::Apply(uint8_t left, uint8_t right, uint8_t ex
     bl->blob->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::ADDRR, {exit, left, right}));
 }
 
-void LangBlobby::IntValueReturner::LoadValue(uint8_t reg, BlobbyLang *bl)
+void LangBlobby::IntValueReturner::LoadValue(uint8_t reg, BlobbyLang *bl, BlobbyAssembly* target)
 {
-    bl->blob->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MOVRI, {reg, value}));
+    target->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MOVRI, {reg, value}));
 }
 
-void LangBlobby::ReturnReturner::LoadValue(uint8_t reg, BlobbyLang *bl)
+void LangBlobby::ReturnReturner::LoadValue(uint8_t reg, BlobbyLang *bl, BlobbyAssembly* target)
 {
-    bl->blob->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MOVRR, {reg, thisReg}));
+    target->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MOVRR, {reg, thisReg}));
 }
 
 void LangBlobby::CompareExecutor::Apply(uint8_t left, uint8_t right, uint8_t exit, BlobbyLang *bl)
@@ -130,30 +159,30 @@ void LangBlobby::CompareExecutor::Apply(uint8_t left, uint8_t right, uint8_t exi
     bl->blob->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MOVRIEQ, {exit, (uint32_t)1, mode})); // 1 = true
 }
 
-void LangBlobby::SymbolReturner::LoadValue(uint8_t reg, BlobbyLang *bl)
+void LangBlobby::SymbolReturner::LoadValue(uint8_t reg, BlobbyLang *bl, BlobbyAssembly* target)
 {
     switch (bs->stored)
     {
         case BlobbySymbol::BlobbySymbolStorage::REGISTER:
         if (reg == 0 && bs->offset == 0) break;
-        bl->blob->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MOVRR, {reg, bs->offset}));
+        target->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MOVRR, {reg, bs->offset}));
         break;
         case BlobbySymbol::BlobbySymbolStorage::HEAP:
         if (reg != 0)
-            bl->blob->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::PUSH, {(uint32_t)0}));
+            target->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::PUSH, {(uint32_t)0}));
         if (bs->offset == 0)
         {
-            bl->blob->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MOVRR, {(uint32_t)0, (uint32_t)9}));
+            target->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MOVRR, {(uint32_t)0, (uint32_t)9}));
         }
         else
         {
-            bl->blob->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MOVRI, {(uint32_t)2, bs->offset}));
-            bl->blob->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::ADDRR, {(uint32_t)0, (uint32_t)2, (uint32_t)9}));
+            target->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MOVRI, {(uint32_t)2, bs->offset}));
+            target->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::ADDRR, {(uint32_t)0, (uint32_t)2, (uint32_t)9}));
         }
-        bl->blob->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::CALL_FUNC, {(uint32_t)mread32}));
-        bl->blob->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MOVRR, {(uint32_t)reg, (uint32_t)0}));
+        target->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::CALL_FUNC, {(uint32_t)mread32}));
+        target->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MOVRR, {(uint32_t)reg, (uint32_t)0}));
         if (reg != 0)
-            bl->blob->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::POP, {(uint32_t)0}));
+            target->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::POP, {(uint32_t)0}));
         break;
     }
 }
@@ -166,4 +195,36 @@ void LangBlobby::MultiplyExecutor::Apply(uint8_t left, uint8_t right, uint8_t ex
 void LangBlobby::SubtractionExecutor::Apply(uint8_t left, uint8_t right, uint8_t exit, BlobbyLang *bl)
 {
     bl->blob->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::SUBRR, {exit, left, right}));
+}
+
+void LangBlobby::FunctionCallExecutor::LoadValue(uint8_t reg, BlobbyLang *bl, BlobbyAssembly* target)
+{
+    if (reg != 0)
+        target->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::PUSH, {(uint32_t)0}));
+
+    target->Insert(ba);
+
+    if (reg != 0)
+    {
+        target->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MOVRR, {(uint32_t)reg, (uint32_t)0}));
+        target->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::POP, {(uint32_t)0}));
+    }
+    delete ba;
+}
+
+void LangBlobby::StringReturner::LoadValue(uint8_t reg, BlobbyLang *bl, BlobbyAssembly *target)
+{
+    uint32_t stringSize = toreturn.size()+1; // null terminator, Arnold Schwarznegger RAughhh
+    target->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MOVRI, {(uint32_t)0, stringSize}));
+    target->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::CALL_FUNC, {(uint32_t)malloc}));
+    target->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::PUSH, {(uint32_t)0}));
+    for (int i = 0; i < stringSize; i++)
+    {
+        target->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MOVRI, {(uint32_t)1, (uint32_t)((i+1 < stringSize) ? toreturn[i] : '\0')}));
+        target->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::CALL_FUNC, {(uint32_t)mwrite8}));
+        target->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MOVRI, {(uint32_t)2, (uint32_t)1}));
+        target->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::ADDRR, {(uint32_t)0,(uint32_t)0,(uint32_t)2}));
+    }
+    target->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::POP, {(uint32_t)0}));
+    target->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MOVRR, {(uint32_t)reg, (uint32_t)0}));
 }

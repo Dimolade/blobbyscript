@@ -23,11 +23,15 @@ namespace LangBlobby
         std::vector<BlobbyVariable> variables;
         std::string name;
         bool implementing = false;
+        bool implementingX = false;
 
         BlobbySymbol* GetSymbol(std::string name);
 
         BlobbyBlob()
         {
+            for (int i = 0; i < 15; i++)
+                symbolTable.push_back(BlobbySymbol("r"+std::to_string(i), i, BlobbySymbol::BlobbySymbolStorage::REGISTER));
+            
             symbolTable.push_back(BlobbySymbol("__return", 0, BlobbySymbol::BlobbySymbolStorage::REGISTER));
             symbolTable.push_back(BlobbySymbol("this", 9, BlobbySymbol::BlobbySymbolStorage::REGISTER));
         }

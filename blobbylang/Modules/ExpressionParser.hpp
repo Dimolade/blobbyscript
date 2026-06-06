@@ -9,17 +9,20 @@ namespace LangBlobby
 {
     class BlobbyLang;
     class BlobbySymbol;
+    class BlobbyAssembly;
+    class BlobbyVariable;
+    class BlobbyBinding;
     class ValueReturner
     {
         public:
-        virtual void LoadValue(uint8_t reg, BlobbyLang* bl) {}
+        virtual void LoadValue(uint8_t reg, BlobbyLang* bl, BlobbyAssembly* target) {}
     };
 
     class IntValueReturner : public ValueReturner
     {
         public:
         uint32_t value;
-        void LoadValue(uint8_t reg, BlobbyLang* bl) override;
+        void LoadValue(uint8_t reg, BlobbyLang* bl, BlobbyAssembly* target) override;
 
         IntValueReturner(uint32_t v) : value(v) {}
     };
@@ -28,16 +31,34 @@ namespace LangBlobby
     {
         public:
         uint8_t thisReg = 0;
-        void LoadValue(uint8_t reg, BlobbyLang* bl) override;
+        void LoadValue(uint8_t reg, BlobbyLang* bl, BlobbyAssembly* target) override;
         ReturnReturner(uint8_t r = 0) : thisReg(r) {}
+    };
+
+    class StringReturner : public ValueReturner
+    {
+        public:
+        std::string toreturn = "";
+        void LoadValue(uint8_t reg, BlobbyLang* bl, BlobbyAssembly* target) override;
+        StringReturner(std::string tr) : toreturn(tr) {}
     };
 
     class SymbolReturner : public ValueReturner
     {
         public:
         BlobbySymbol* bs;
-        void LoadValue(uint8_t reg, BlobbyLang* bl) override;
+        void LoadValue(uint8_t reg, BlobbyLang* bl, BlobbyAssembly* target) override;
         SymbolReturner(BlobbySymbol* bb) : bs(bb) {}
+    };
+
+    class FunctionCallExecutor : public ValueReturner
+    {
+        public:
+        BlobbyVariable* ts;
+        BlobbyAssembly* ba;
+        BlobbyBinding* bb = nullptr;
+        void LoadValue(uint8_t reg, BlobbyLang* bl, BlobbyAssembly* target) override;
+        FunctionCallExecutor(BlobbyVariable* b, BlobbyAssembly* bbb, BlobbyBinding* bbbb = nullptr) : ts(b), ba(bbb), bb(bbbb) {}
     };
 
     class OperationExecutor
@@ -82,8 +103,8 @@ namespace LangBlobby
         uint8_t right = 2;
         uint8_t finalCMP = ASM_EQMODE::NONE;
         DataCont* strings;
-        void Apply(BlobbyLang* bl, const std::string& now, DataCont* s = nullptr);
-        void Parse(BlobbyLang* bl);
+        void Apply(BlobbyLang* bl, const std::string& now, BlobbyAssembly* target = nullptr, DataCont* s = nullptr);
+        void Parse(BlobbyLang* bl, BlobbyAssembly* target);
 
         bool IsEnds(char c);
 

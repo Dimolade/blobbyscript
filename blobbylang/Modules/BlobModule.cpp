@@ -7,6 +7,7 @@ bool TryHandleBlob(BlobbyLang *bl, const std::string &now)
     if (bl->CheckDefinition("blob", now) == false) return true;
     BlobbyBlob& newBlob = bl->blobs.emplace_back();
     bl->currentBlob = &newBlob;
+    bl->blob = nullptr;
     std::string name = bl->tokenizer.tokens.Advance();
     if (bl->GetDefinedFor(name) != "") name = bl->GetDefinedFor(name);
     newBlob.name = name;
@@ -17,13 +18,14 @@ void HandleDeclaredVar(BlobbyLang* bl, BlobbyVariable* bv)
 {
     if (bl->currentBlob->implementing == false) return;
     bl->blob = &bv->function;
+    bl->currentBlob->implementingX = true;
 }
 
 bool TryHandleVar(BlobbyLang *bl, std::string now)
 {
     if (bl->currentBlob != nullptr)
     {
-        if (bl->currentBlob->implementing)
+        if (bl->currentBlob->implementing && bl->currentBlob->implementingX == false)
         for (BlobbyVariable& bv : bl->currentBlob->variables)
         {
             if (bv.isfunction && bl->CheckDefinition(bv.name, now))
@@ -75,6 +77,7 @@ bool TryHandleImpl(BlobbyLang *bl, const std::string &now)
 bool TryHandleDelCre(BlobbyLang *bl, const std::string &now)
 {
     if (!bl->CheckDefinition("creation", now) && !bl->CheckDefinition("deletion", now)) return true;
+    bl->currentBlob->implementingX = true;
     if (bl->CheckDefinition("creation", now))
         bl->blob = &bl->currentBlob->creation;
     else

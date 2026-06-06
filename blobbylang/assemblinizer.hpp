@@ -267,7 +267,7 @@ public:
             imm12);
     }
 
-    static inline bool IsWideMOVRI(uint32_t val)
+    /*static inline bool IsWideMOVRI(uint32_t val)
     {
         for (int rot = 0; rot < 16; rot++) {
 
@@ -293,6 +293,110 @@ public:
 
         MOVW(reg, val & 0xFFFF);
         MOVT(reg, (val >> 16) & 0xFFFF);
+    }*/
+
+    inline void ORR_Imm_Rotated(uint8_t reg, uint8_t byte_val, uint8_t rotation)
+    {
+        uint32_t rot_encoded = (rotation / 2) & 0xF;
+        emit32(0xE3800000 | ((reg & 0xF) << 16) | ((reg & 0xF) << 12) | (rot_encoded << 8) | byte_val);
+    }
+
+    static inline bool IsWideMOVRI(uint32_t val)
+    {
+        for (int rot = 0; rot < 16; rot++) {
+            uint32_t r = (val << (rot * 2)) | (val >> (32 - rot * 2));
+            if ((r & ~0xFF) == 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    static inline uint GetMOVRImmCount(uint32_t val, bool forceWide = false)
+    {
+        if (!forceWide)
+        {
+            if (!IsWideMOVRI(val))
+                return 1;
+
+            if (!IsWideMOVRI(~val))
+                return 1;
+        }
+
+        uint8_t b0 = val & 0xFF;
+        uint8_t b1 = (val >> 8) & 0xFF;
+        uint8_t b2 = (val >> 16) & 0xFF;
+        uint8_t b3 = (val >> 24) & 0xFF;
+
+        uint32_t count = 0;
+
+        if (b0 != 0) {
+            count++;
+        }
+
+        if (b1 != 0) {
+            count++;
+        }
+
+        if (b2 != 0) {
+            count++;
+        }
+
+        if (b3 != 0) {
+            count++;
+        }
+
+        return count == 0 ? 1 : count;
+    }
+
+    inline void MOVRImm(uint8_t reg, uint32_t val, bool forceWide = false)
+    {
+        if (!forceWide)
+        {
+            if (!IsWideMOVRI(val) && EncodeImm(val, reg, 0xE3A00000))
+                return;
+
+            if (!IsWideMOVRI(~val) && EncodeImm(~val, reg, 0xE3E00000))
+                return;
+        }
+
+        uint8_t b0 = val & 0xFF;
+        uint8_t b1 = (val >> 8) & 0xFF;
+        uint8_t b2 = (val >> 16) & 0xFF;
+        uint8_t b3 = (val >> 24) & 0xFF;
+
+        bool initialized = false;
+        
+        if (b0 != 0) {
+            EncodeImm(b0, reg, 0xE3A00000); 
+            initialized = true;
+        }
+
+        if (b1 != 0) {
+            if (!initialized) {
+                EncodeImm(b1 << 8, reg, 0xE3A00000);
+                initialized = true;
+            } else {
+                ORR_Imm_Rotated(reg, b1, 24);
+            }
+        }
+
+        if (b2 != 0) {
+            if (!initialized) {
+                EncodeImm(b2 << 16, reg, 0xE3A00000);
+                initialized = true;
+            } else {
+                ORR_Imm_Rotated(reg, b2, 16);
+            }
+        }
+
+        if (b3 != 0) {
+            if (!initialized) {
+                EncodeImm(b3 << 24, reg, 0xE3A00000);
+            } else {
+                ORR_Imm_Rotated(reg, b3, 8);
+            }
+        }
     }
 
     inline void MRS_CPSR(uint8_t reg)

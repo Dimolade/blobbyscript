@@ -6,6 +6,7 @@ using namespace LangBlobby;
 
 void LangBlobby::VariableModule::Apply(BlobbyLang *bl, const std::string &now)
 {
+    if (bl->currentBlob == nullptr) return;
     BlobbySymbol* bs = bl->currentBlob->GetSymbol(now);
     if (bs == nullptr) return;
     std::string first = bl->tokenizer.tokens.Advance();
