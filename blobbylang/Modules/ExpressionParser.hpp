@@ -85,6 +85,18 @@ namespace LangBlobby
         void Apply(uint8_t left, uint8_t right, uint8_t exit, BlobbyLang* bl) override;
     };
 
+    class DivisionExecutor : public OperationExecutor
+    {
+        public:
+        void Apply(uint8_t left, uint8_t right, uint8_t exit, BlobbyLang* bl) override;
+    };
+
+    class ModuloExecutor : public OperationExecutor
+    {
+        public:
+        void Apply(uint8_t left, uint8_t right, uint8_t exit, BlobbyLang* bl) override;
+    };
+
     class CompareExecutor : public OperationExecutor
     {
         public:

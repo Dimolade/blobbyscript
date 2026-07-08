@@ -22,7 +22,12 @@ void LangBlobby::ExpressionParser::Apply(BlobbyLang* bl, const std::string& now,
         exitEarly = false;
         BlobbyVariable* pv = bl->currentBlob->Get(current);
         BlobbyBinding* bb = bl->GetBinding(current);
-        if (isdigit(current[0]))
+        if (current == "-" && isdigit(next[0]))
+        {
+            values.push_back(new IntValueReturner(stoi(next)*-1));
+            cont->iteration++;
+        }
+        else if (isdigit(current[0]))
         {
             values.push_back(new IntValueReturner(stoi(current)));
         }
@@ -93,6 +98,8 @@ void LangBlobby::ExpressionParser::Apply(BlobbyLang* bl, const std::string& now,
                 case '+': operators.push_back(new AdditionExecutor()); break;
                 case '-': operators.push_back(new SubtractionExecutor()); break;
                 case '*': operators.push_back(new MultiplyExecutor()); break;
+                case '/': operators.push_back(new DivisionExecutor()); break;
+                case '%': operators.push_back(new ModuloExecutor()); break;
                 default:
                 {
                     values.push_back(new StringReturner(current));
@@ -227,4 +234,20 @@ void LangBlobby::StringReturner::LoadValue(uint8_t reg, BlobbyLang *bl, BlobbyAs
     }
     target->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::POP, {(uint32_t)0}));
     target->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MOVRR, {(uint32_t)reg, (uint32_t)0}));
+}
+
+void LangBlobby::DivisionExecutor::Apply(uint8_t left, uint8_t right, uint8_t exit, BlobbyLang *bl)
+{
+    bl->blob->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MOVRR, {(uint32_t)0, (uint32_t)left}));
+    bl->blob->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MOVRR, {(uint32_t)1, (uint32_t)right}));
+    bl->blob->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::CALL_FUNC, {(uint32_t)Divide}));
+    bl->blob->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MOVRR, {(uint32_t)exit, (uint32_t)0}));
+}
+
+void LangBlobby::ModuloExecutor::Apply(uint8_t left, uint8_t right, uint8_t exit, BlobbyLang *bl)
+{
+    bl->blob->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MOVRR, {(uint32_t)0, (uint32_t)left}));
+    bl->blob->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MOVRR, {(uint32_t)1, (uint32_t)right}));
+    bl->blob->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::CALL_FUNC, {(uint32_t)Modulo}));
+    bl->blob->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MOVRR, {(uint32_t)exit, (uint32_t)0}));
 }

@@ -21,7 +21,7 @@ void ClosingBrackets(BlobbyLang* bl)
     delete topasm->depth;
     topasm->depth = nullptr;
     bl->blob = topasm;
-    bl->blob->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MSR_CPSR_f, {(uint32_t)11}));
+    bl->blob->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MSR_CPSR_f, {(uint32_t)8}));
 }
 
 void IfOrElse(BlobbyLang* bl, const std::string &now)
@@ -35,7 +35,7 @@ void IfOrElse(BlobbyLang* bl, const std::string &now)
         bl->blob->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::POP, {(uint32_t)0})); // CMP: result
         eqm = ep.finalCMP;
     }
-    bl->blob->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MRS_CPSR, {(uint32_t)11}));
+    bl->blob->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::MRS_CPSR, {(uint32_t)8}));
     BlobbyAssembly* newDepth = new BlobbyAssembly();
     bl->blob->depth = newDepth;
     newDepth->parent = bl->blob;

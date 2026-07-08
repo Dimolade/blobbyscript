@@ -41,9 +41,9 @@ bool LangBlobby::FunctionCallModule::TryApply(BlobbyLang *bl, const std::string 
         ep.exit = currentR;
         ep.Apply(bl, newNow, target);
 
-        for (uint32_t i = 0; i < currentR; i++)
+        for (int32_t i = currentR - 1; i >= 0; i--)
         {
-            target->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::POP, {i}));
+            target->instructions.push_back(BlobbyAssemblyInstruction(BlobbyAssemblyInstructionType::POP, {(uint32_t)i}));
         }
         currentR++;
     }
